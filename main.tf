@@ -23,3 +23,27 @@ resource "aws_subnet" "myapp_subnet" {
     }
 }
 
+resource "aws_route_table" "myapp_route_table" {
+    vpc_id = aws_vpc.myapp_vpc.id
+
+    route {
+        cidr_block = "0.0.0.0/0"
+        gateway_id = aws_internet_gateway.myapp_igw.id
+    }
+
+    tags = {
+        Name = "${var.env_prefix}_resource_table"
+    }
+}
+    
+resource "aws_internet_gateway" "myapp_igw" {
+    vpc_id = aws_vpc.myapp_vpc.id
+    tags = {
+        Name = "${var.env_prefix}_igw"
+    }
+}   
+
+resource "aws_route_table_association" "a_rtb_subnet" {
+    subnet_id = aws_subnet.myapp_subnet.id
+    route_table_id = aws_route_table.myapp_route_table.id
+}
