@@ -133,9 +133,31 @@ resource "aws_instance" "myapp_instance" {
     associate_public_ip_address = true
     key_name = aws_key_pair.server_key.key_name
 
-    user_data = file("entry_script.sh")
+    # user_data = file("entry_script.sh")
 
     user_data_replace_on_change = true
+
+    connection {
+        type = "ssh"
+        host = self.public_ip
+        user = "ec2-user"
+        private_key = file(var.private_key_location)
+
+    }
+    
+    //provisers do not work very well and are a last resort as per terraform docs
+    provisioner "file" {
+        source = "entry_script.sh"
+        destination = "/home/ec2-user/entry_script_on_ec2.sh"
+    }
+
+    provisioner "remote-exec" {
+        script = "entry_script_on_ec2.sh"
+    }
+
+    provisioner "local-exec" {
+        command = "echo 'Instance created' ${self.public_ip}"
+    }
 
     tags = {
         Name = "${var.env_prefix}_instance"
