@@ -7,6 +7,8 @@ variable subnet_cider_block{}
 variable availability_zone {}
 variable env_prefix {}
 variable my_ip {}
+variable instance_type {}
+variable public_key_path {}
 
 resource "aws_vpc" "myapp_vpc" {
     cidr_block = var.vpc_cidr_block
@@ -64,9 +66,7 @@ resource "aws_default_route_table" "default_route_table" {
     }
 }
 
-resource "aws_security_group" "myapp_sg" {
-    name = "${var.env_prefix}_sg"
-    description = "Security group for myapp"
+resource "aws_default_security_group" "default_sg" {
     vpc_id = aws_vpc.myapp_vpc.id
 
     ingress {
@@ -92,6 +92,48 @@ resource "aws_security_group" "myapp_sg" {
     }
 
     tags = {
-        Name = "${var.env_prefix}_sg"
+        Name = "${var.env_prefix}_default_sg"
+    }
+}
+
+data "aws_ami" "latest_amazon_linux_image" {
+    most_recent = true
+    owners = ["amazon"]
+    filter {
+        name = "name"
+        values = ["amzn2-ami-kernel-*-x86_64-gp2"]
+    }
+    filter {
+        name = "virtualization-type"
+        values = ["hvm"]
+    }
+}
+
+output "ami_id" {
+    value = data.aws_ami.latest_amazon_linux_image.id
+}
+
+output "ec2_public_ip" {
+    value = aws_instance.myapp_instance.public_ip
+}
+
+resource "aws_key_pair" "server_key" {
+    key_name = "server_key"
+    public_key = file(var.public_key_path)
+}
+
+resource "aws_instance" "myapp_instance" {
+    ami = data.aws_ami.latest_amazon_linux_image.id
+    instance_type = var.instance_type
+
+    subnet_id = aws_subnet.myapp_subnet.id
+    vpc_security_group_ids = [aws_default_security_group.default_sg.id]
+    availability_zone = var.availability_zone
+
+    associate_public_ip_address = true
+    key_name = aws_key_pair.server_key.key_name
+
+    tags = {
+        Name = "${var.env_prefix}_instance"
     }
 }
